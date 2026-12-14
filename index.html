@@ -27,14 +27,18 @@ table{width:100%;border-collapse:collapse}td{border:2px solid #fff6dc;padding:4p
 // Cole aqui o link do Google Apps Script (veja as instruções). Vazio = não envia.
 const URL_PLANILHA="https://script.google.com/macros/s/AKfycbyHq-TcI0M0xGEeCvAaEWfxtQpMfn_Ymc7GIPymoHNJ6cUIjac3FQib2nINmSslltI/exec";
 let envio="Não configurado";
-const SENHA_ALUNO="QUIMICA4",SENHA_PROF="Eletromagnetismo";
-// A primeira alternativa de cada lista é a correta (a ordem é embaralhada no jogo)
+let Q=[],senhaAluno="";
 const F=[
-{n:"Esferas rolantes",cor:"#c98b5a",e:"Monte a bancada antiga",q:"Quem propôs o modelo atômico de esfera maciça e indivisível em 1808?",a:["Dalton","Thomson","Rutherford","Bohr"]},
-{n:"Chuva de partículas",cor:"#ffd23f",e:"Dispare partículas na folha de ouro",q:"Qual modelo atômico de 1911 propôs um núcleo denso e uma eletrosfera vazia?",a:["Rutherford","Dalton","Thomson","Bohr"]},
-{n:"Gotas gigantes",cor:"#4cc9f0",e:"Ligue a máquina de moléculas",q:"Qual é a fórmula química da água?",a:["H2O","CO2","NaCl","CH4"]},
-{n:"Nuvens tóxicas",cor:"#d8b4fe",e:"Gire a válvula do equipamento",q:"Qual estado físico da matéria apresenta forma e volume variáveis?",a:["Gasoso","Sólido","Líquido","Cristalino"]},
-{n:"Blocos congelados",cor:"#bdefff",e:"Ajuste o termostato do béquer",q:"Qual estado físico da matéria apresenta forma e volume fixos?",a:["Sólido","Líquido","Gasoso","Plasma"]}];
+{n:"Esferas rolantes",cor:"#c98b5a",e:"Monte a bancada antiga"},
+{n:"Chuva de partículas",cor:"#ffd23f",e:"Dispare partículas na folha de ouro"},
+{n:"Gotas gigantes",cor:"#4cc9f0",e:"Ligue a máquina de moléculas"},
+{n:"Nuvens tóxicas",cor:"#d8b4fe",e:"Gire a válvula do equipamento"},
+{n:"Blocos congelados",cor:"#bdefff",e:"Ajuste o termostato do béquer"}];
+const esc=t=>String(t).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+async function api(corpo){
+ const r=await fetch(URL_PLANILHA,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(corpo)});
+ return await r.json();
+}
 const $=s=>document.querySelector(s),ui=$("#ui"),x=$("#c").getContext("2d");
 let nome="",fase=0,modo="login",resp=[],y=0,v=0,dist=0,obs=[],t=0,cliques=0,relogio,raiva=0,dano=0,aviso="";
 const r=(c,a,b,w,h)=>{x.fillStyle=c;x.fillRect(a|0,b|0,w,h)};
@@ -43,9 +47,13 @@ function tela(html){ui.innerHTML=html}
 function botao(txt,fn,cls){const b=document.createElement("button");b.textContent=txt;b.className=cls||"";b.onclick=fn;ui.append(b);return b}
 
 tela('<p>Identifique-se para começar a prova.</p><input id="n" placeholder="Nome completo" maxlength="50"><input id="s" type="password" placeholder="Senha de acesso"><p id="erro"></p>');
-botao("Entrar",()=>{
- nome=$("#n").value.trim();
- if(!nome||$("#s").value.trim().toUpperCase()!==SENHA_ALUNO){$("#erro").textContent="Digite seu nome e a senha dada pelo professor.";return}
+botao("Entrar",async()=>{
+ nome=$("#n").value.trim();senhaAluno=$("#s").value.trim().toUpperCase();
+ if(!nome||!senhaAluno){$("#erro").textContent="Digite seu nome e a senha dada pelo professor.";return}
+ $("#erro").textContent="Conectando...";
+ let j;try{j=await api({acao:"perguntas",senha:senhaAluno})}catch(e){j={ok:false,erro:"Sem conexão com o servidor. Chame o professor."}}
+ if(!j.ok){$("#erro").textContent=j.erro||"Erro.";return}
+ Q=j.questoes;
  tela("<p>Um experimento deu errado e a Gosma Ácida ganhou vida! Fuja e recupere os 5 fragmentos da fórmula que a neutraliza.</p><p>Cada batida deixa a gosma maior e mais rápida. Na terceira, ela alcança você e a fase recomeça.</p><p>Pule com ESPAÇO, seta para cima ou clique na tela do jogo. No laboratório, cada pergunta tem 10 segundos e uma só tentativa. Não feche nem atualize a página.</p>");
  botao("Começar a fuga",correr);
 });
@@ -71,7 +79,7 @@ function laboratorio(){
 
 function pergunta(){
  modo="lab";
- const f=F[fase],fim=Date.now()+10000;
+ const f=Q[fase],fim=Date.now()+10000;
  tela(`<h2 id="tempo">10 s</h2><p>${f.q}</p>`);
  const responder=op=>{
   clearInterval(relogio);
@@ -87,16 +95,17 @@ function pergunta(){
 }
 
 async function enviar(){
- if(!URL_PLANILHA)return;
  envio="Enviando...";
- const dados={nome,nota:acertos()*2,acertos:acertos(),respostas:F.map((f,i)=>(i+1)+":"+(resp[i]||"sem resposta")).join(" | "),data:new Date().toLocaleString("pt-BR")};
  for(let i=0;i<3;i++){
-  try{await fetch(URL_PLANILHA,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify(dados)});envio="Enviado";return}
-  catch(e){await new Promise(r=>setTimeout(r,2000))}
+  try{
+   const j=await api({acao:"enviar",nome,senha:senhaAluno,respostas:resp});
+   if(j.ok){envio="Enviado";break}
+  }catch(e){}
+  await new Promise(r=>setTimeout(r,2000));
  }
- envio="Falhou, salve manualmente";
+ if(envio!=="Enviado")envio="Falhou";
+ if(modo==="fim")ui.insertAdjacentHTML("beforeend",envio==="Enviado"?"<p>Resultado enviado ao professor.</p>":"<p>Não foi possível enviar. Chame o professor e não feche a página.</p>");
 }
-const acertos=()=>resp.filter((o,i)=>o===F[i].a[0]).length;
 function final(){
  modo="fim";fase=4;enviar();
  tela(`<h2>Gosma neutralizada!</h2><p>Sua prova foi concluída e as respostas foram registradas.</p><p>Chame o professor e não feche esta página.</p>`);
@@ -105,14 +114,15 @@ function final(){
 
 $("#nota").onclick=()=>{
  tela('<p>Área do professor</p><input id="p" type="password" placeholder="Senha"><p id="erro"></p>');
- botao("Abrir relatório",()=>{
-  if($("#p").value!==SENHA_PROF){$("#erro").textContent="Senha incorreta.";return}
-  const linhas=F.map((f,i)=>[i+1,resp[i]||"Sem resposta",f.a[0],resp[i]===f.a[0]?"Acertou":"Errou"]);
-  tela(`<h2 id="aluno"></h2><p>Nota: ${acertos()*2} de 10</p><p>Envio para a planilha: ${envio}</p><table><tr><td>Questão<td>Resposta<td>Correta<td>Resultado</tr>${linhas.map(l=>"<tr><td>"+l.join("<td>")+"</tr>").join("")}</table>`);
+ botao("Abrir relatório",async()=>{
+  $("#erro").textContent="Consultando...";
+  let j;try{j=await api({acao:"nota",nome,senha:$("#p").value})}catch(e){j={ok:false,erro:"Sem conexão com o servidor."}}
+  if(!j.ok){$("#erro").textContent=j.erro||"Erro.";return}
+  tela(`<h2 id="aluno"></h2><p>Nota: ${esc(j.nota)} de 10 (${esc(j.acertos)} acertos)</p><table><tr><td>Questão<td>Resposta<td>Correta<td>Resultado</tr>${j.linhas.map(l=>"<tr><td>"+l.map(esc).join("<td>")+"</tr>").join("")}</table>`);
   $("#aluno").textContent=nome;
   botao("Salvar resultado",()=>{
    const a=document.createElement("a");
-   const txt=`Aluno: ${nome}\nNota: ${acertos()*2} de 10\n`+linhas.map(l=>l.join(" | ")).join("\n");
+   const txt=`Aluno: ${nome}\nNota: ${j.nota} de 10\n`+j.linhas.map(l=>l.join(" | ")).join("\n");
    a.href=URL.createObjectURL(new Blob([txt],{type:"text/plain"}));
    a.download="nota_"+nome.replace(/\W+/g,"_")+".txt";a.click();
   });
@@ -202,3 +212,4 @@ requestAnimationFrame(loop);
 </script>
 </body>
 </html>
+
