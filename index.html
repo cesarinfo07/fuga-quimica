@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fuga do Laboratório</title>
+<style>
+body{margin:0;background:#241b3a;color:#fff6dc;font:bold 18px "Courier New",monospace;text-align:center}
+main{max-width:800px;margin:auto;padding:50px 10px 10px}
+canvas{width:100%;image-rendering:pixelated;border:4px solid #fff6dc;box-sizing:border-box;touch-action:none}
+#ui{background:#3b2d5e;border:4px solid #7df06a;padding:12px;margin-top:10px}
+button,input{font:inherit;padding:10px;margin:5px;border:3px solid #000;box-shadow:3px 3px #000}
+button{background:#ffd23f;cursor:pointer}
+.op{display:block;width:90%;margin:8px auto}
+#nota{position:fixed;top:8px;right:8px;display:none}
+table{width:100%;border-collapse:collapse}td{border:2px solid #fff6dc;padding:4px}
+</style>
+</head>
+<body>
+<button id="nota">Ver nota</button>
+<main>
+<h1>Fuga do Laboratório</h1>
+<canvas id="c" width="320" height="140"></canvas>
+<div id="ui"></div>
+</main>
+<script>
+// Cole aqui o link do Google Apps Script (veja as instruções). Vazio = não envia.
+const URL_PLANILHA="https://script.google.com/macros/s/AKfycbyHq-TcI0M0xGEeCvAaEWfxtQpMfn_Ymc7GIPymoHNJ6cUIjac3FQib2nINmSslltI/exec";
+let envio="Não configurado";
+const SENHA_ALUNO="QUIMICA4",SENHA_PROF="Eletromagnetismo";
+// A primeira alternativa de cada lista é a correta (a ordem é embaralhada no jogo)
+const F=[
+{n:"Esferas rolantes",cor:"#c98b5a",e:"Monte a bancada antiga",q:"Quem propôs o modelo atômico de esfera maciça e indivisível em 1808?",a:["Dalton","Thomson","Rutherford","Bohr"]},
+{n:"Chuva de partículas",cor:"#ffd23f",e:"Dispare partículas na folha de ouro",q:"Qual modelo atômico de 1911 propôs um núcleo denso e uma eletrosfera vazia?",a:["Rutherford","Dalton","Thomson","Bohr"]},
+{n:"Gotas gigantes",cor:"#4cc9f0",e:"Ligue a máquina de moléculas",q:"Qual é a fórmula química da água?",a:["H2O","CO2","NaCl","CH4"]},
+{n:"Nuvens tóxicas",cor:"#d8b4fe",e:"Gire a válvula do equipamento",q:"Qual estado físico da matéria apresenta forma e volume variáveis?",a:["Gasoso","Sólido","Líquido","Cristalino"]},
+{n:"Blocos congelados",cor:"#bdefff",e:"Ajuste o termostato do béquer",q:"Qual estado físico da matéria apresenta forma e volume fixos?",a:["Sólido","Líquido","Gasoso","Plasma"]}];
+const $=s=>document.querySelector(s),ui=$("#ui"),x=$("#c").getContext("2d");
+let nome="",fase=0,modo="login",resp=[],y=0,v=0,dist=0,obs=[],t=0,cliques=0,relogio,raiva=0,dano=0,aviso="";
+const r=(c,a,b,w,h)=>{x.fillStyle=c;x.fillRect(a|0,b|0,w,h)};
+
+function tela(html){ui.innerHTML=html}
+function botao(txt,fn,cls){const b=document.createElement("button");b.textContent=txt;b.className=cls||"";b.onclick=fn;ui.append(b);return b}
+
+tela('<p>Identifique-se para começar a prova.</p><input id="n" placeholder="Nome completo" maxlength="50"><input id="s" type="password" placeholder="Senha de acesso"><p id="erro"></p>');
+botao("Entrar",()=>{
+ nome=$("#n").value.trim();
+ if(!nome||$("#s").value.trim().toUpperCase()!==SENHA_ALUNO){$("#erro").textContent="Digite seu nome e a senha dada pelo professor.";return}
+ tela("<p>Um experimento deu errado e a Gosma Ácida ganhou vida! Fuja e recupere os 5 fragmentos da fórmula que a neutraliza.</p><p>Cada batida deixa a gosma maior e mais rápida. Na terceira, ela alcança você e a fase recomeça.</p><p>Pule com ESPAÇO, seta para cima ou clique na tela do jogo. No laboratório, cada pergunta tem 10 segundos e uma só tentativa. Não feche nem atualize a página.</p>");
+ botao("Começar a fuga",correr);
+});
+
+function correr(){
+ modo="correr";y=v=dist=raiva=dano=0;obs=[];
+ tela(`<p>Fase ${fase+1} de 5: ${F[fase].n}. Pule!</p>`);
+ document.activeElement.blur();
+}
+function pular(){if(modo==="correr"&&y===0)v=4.6}
+addEventListener("keydown",e=>{if(modo==="correr"&&(e.code==="Space"||e.code==="ArrowUp")){e.preventDefault();pular()}});
+$("#c").onpointerdown=pular;
+addEventListener("beforeunload",e=>{if(nome){e.preventDefault();e.returnValue=""}});
+
+function laboratorio(){
+ modo="lab";cliques=0;
+ tela(`<p>Você chegou ao laboratório! ${F[fase].e}.</p>`);
+ const b=botao("Mexer no experimento (0/3)",()=>{
+  b.textContent=`Mexer no experimento (${++cliques}/3)`;
+  if(cliques===3)pergunta();
+ });
+}
+
+function pergunta(){
+ modo="lab";
+ const f=F[fase],fim=Date.now()+10000;
+ tela(`<h2 id="tempo">10 s</h2><p>${f.q}</p>`);
+ const responder=op=>{
+  clearInterval(relogio);
+  resp.push(op);
+  tela(`<p>${op?"Resposta registrada!":"Tempo esgotado!"} Fragmento ${fase+1} recolhido.</p>`);
+  botao(fase<4?"Próxima fase":"Terminar",()=>{fase++;fase<5?correr():final()});
+ };
+ [...f.a].map(o=>[Math.random(),o]).sort((a,b)=>a[0]-b[0]).forEach(([,o],i)=>botao("ABCD"[i]+") "+o,()=>responder(Date.now()<=fim?o:""),"op"));
+ relogio=setInterval(()=>{
+  const s=Math.ceil((fim-Date.now())/1000);
+  if(s<=0)responder("");else $("#tempo").textContent=s+" s";
+ },200);
+}
+
+async function enviar(){
+ if(!URL_PLANILHA)return;
+ envio="Enviando...";
+ const dados={nome,nota:acertos()*2,acertos:acertos(),respostas:F.map((f,i)=>(i+1)+":"+(resp[i]||"sem resposta")).join(" | "),data:new Date().toLocaleString("pt-BR")};
+ for(let i=0;i<3;i++){
+  try{await fetch(URL_PLANILHA,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify(dados)});envio="Enviado";return}
+  catch(e){await new Promise(r=>setTimeout(r,2000))}
+ }
+ envio="Falhou, salve manualmente";
+}
+const acertos=()=>resp.filter((o,i)=>o===F[i].a[0]).length;
+function final(){
+ modo="fim";fase=4;enviar();
+ tela(`<h2>Gosma neutralizada!</h2><p>Sua prova foi concluída e as respostas foram registradas.</p><p>Chame o professor e não feche esta página.</p>`);
+ $("#nota").style.display="block";
+}
+
+$("#nota").onclick=()=>{
+ tela('<p>Área do professor</p><input id="p" type="password" placeholder="Senha"><p id="erro"></p>');
+ botao("Abrir relatório",()=>{
+  if($("#p").value!==SENHA_PROF){$("#erro").textContent="Senha incorreta.";return}
+  const linhas=F.map((f,i)=>[i+1,resp[i]||"Sem resposta",f.a[0],resp[i]===f.a[0]?"Acertou":"Errou"]);
+  tela(`<h2 id="aluno"></h2><p>Nota: ${acertos()*2} de 10</p><p>Envio para a planilha: ${envio}</p><table><tr><td>Questão<td>Resposta<td>Correta<td>Resultado</tr>${linhas.map(l=>"<tr><td>"+l.join("<td>")+"</tr>").join("")}</table>`);
+  $("#aluno").textContent=nome;
+  botao("Salvar resultado",()=>{
+   const a=document.createElement("a");
+   const txt=`Aluno: ${nome}\nNota: ${acertos()*2} de 10\n`+linhas.map(l=>l.join(" | ")).join("\n");
+   a.href=URL.createObjectURL(new Blob([txt],{type:"text/plain"}));
+   a.download="nota_"+nome.replace(/\W+/g,"_")+".txt";a.click();
+  });
+  botao("Fechar",final);
+ });
+};
+
+function heroi(a,b){
+ const corre=modo==="correr",ar=y>0,q=corre&&!ar?(t>>3)%4:1,p=[-3,0,3,0][q];
+ if(corre&&!ar&&q%2)b--;
+ r("#0006",a+1,115,13,2);
+ const perna=(px,py,c)=>{r(c,px,b+15,3,5-py);r("#111",px,b+20-py,5,2)};
+ perna(a+4-p,ar?3:0,"#26355d");perna(a+7+p,ar?1:0,"#3a4f8a");
+ r("#111",a+2,b+7,11,10);r("#fff",a+3,b+8,9,8);r("#cfd8e8",a+3,b+8,2,8);r("#e63946",a+8,b+8,2,5);
+ r("#e8e8f0",a+5-p,b+9,3,5);r("#f2b880",a+5-p,b+14,3,2);
+ r("#f2b880",a+4,b,8,8);r("#d9985f",a+4,b+6,8,2);
+ r("#5a2e12",a+3,b-3,10,4);r("#5a2e12",a+2,b-1,3,8);r("#8a4a1f",a+6,b-4,6,2);r("#8a4a1f",a+11,b,2,2);
+ if(corre)r("#5a2e12",a-1,b+1+(t>>4)%2,4,3);
+ r("#9be7ff",a+8,b+2,4,3);r("#111",a+10,b+(t%150<8?4:3),2,t%150<8?1:2);r("#8b3a3a",a+9,b+6,3,1);
+}
+function mapa(f){
+ const m=modo==="correr"?dist:0;
+ const céu=["#2b1d3f","#3a2a1c","#12314a","#2c1a45","#18344d"][Math.min(fase,4)];
+ r(céu,0,0,320,115);
+ for(let i=0;i<4;i++){const a=i*110-m*.3%110;
+  r("#8d7fb5",a+8,18,44,38);r("#0b1030",a+11,21,38,32);r("#fff",a+18,27,2,2);r("#fff",a+40,44,1,1);
+  if(i%2)r("#ffe9a8",a+34,26,8,8);r("#8d7fb5",a+29,21,2,32);
+  r("#a8703f",a+62,48,40,4);r("#a8703f",a+62,76,40,4);
+  for(let j=0;j<3;j++){const c=[f.cor,"#7df06a","#ff6b8b"][j];
+   r("#dff",a+68+j*12,36,3,5);r("#dff",a+65+j*12,40,9,8);r(c,a+66+j*12,43,7,4);
+   r(c,a+66+j*12,64+j*2,7,12-j*2)}
+  r("#4b3d72",a+5,86,100,29);r("#6b5b95",a+5,86,100,3);
+  for(let j=0;j<3;j++){r("#35285a",a+10+j*32,93,27,19);r("#ffd23f",a+21+j*32,96,5,2)}
+ }
+ r("#777f99",0,6,320,5);r("#b8c0d8",0,6,320,1);
+ for(let i=0;i<6;i++){const a=i*64-m*.5%64;r("#4d546b",a,4,5,9);r("#7df06a",a+30,11+(t+i*13)%40,2,3)}
+ r("#554a70",0,115,320,25);r("#ffd23f",0,115,320,2);
+ for(let i=0;i<14;i++){const a=i*26-m%26;r("#3d3454",a,117,2,23);r("#6f628f",a+4,122,16,2)}
+ if(modo==="correr"&&dist>1300){const a=80+(1500-dist);r("#ddd",a,68,30,47);r("#2a9d8f",a+3,71,24,44);r("#ffd23f",a+21,94,3,4)}
+}
+function gosma(){
+ const k=1+raiva*.4,g=Math.sin(t/10)*3,c=["#7df06a","#c6e83b","#ff8c2b"][Math.min(raiva,2)];
+ const q=(cor,a,b,w,h)=>r(cor,a*k,115-(115-b)*k,w*k,h*k+1);
+ q("#14351a",0,78+g,34,37-g);q(c,0,80+g,32,35-g);q(c,4,71+g,22,10);q(c,30,100,6,15);q("#fff8",6,76+g,6,4);
+ q("#fff",10,83+g,7,7);q("#fff",22,83+g,7,7);q(raiva?"#d00":"#000",14,85+g,3,4);q(raiva?"#d00":"#000",26,85+g,3,4);
+ q("#14351a",12,97+g,18,5+raiva*2);q("#fff",14,97+g,3,3);q("#fff",23,97+g,3,3);
+ if(raiva){q("#000",9,81+g,9,2);q("#000",22,81+g,9,2)}
+}
+function desenhar(){
+ const f=F[Math.min(fase,4)];
+ mapa(f);
+ if(modo==="lab"){
+  r("#c98b5a",120,90,120,8);r("#8d5a3b",128,98,6,17);r("#8d5a3b",226,98,6,17);
+  for(let i=0;i<3;i++){const a=140+i*32;r("#fff",a,70,16,20);r(i<cliques?f.cor:"#555",a+2,76,12,12);if(i<cliques)r(f.cor,a+6,66-(t+i*9)%30,4,4)}
+  heroi(90,93);
+ }else{
+  if(!(dano&&(t>>2)%2))heroi(70,93-y);
+  obs.forEach(o=>{r("#111",o+1,100,12,15);r("#111",o-1,103,16,10);r(f.cor,o+2,101,10,14);r(f.cor,o,104,14,8);r("#fff",o+3,103,3,3);r("#0004",o+9,108,3,5)});
+ }
+ if(modo!=="fim")gosma();
+ if(modo==="correr"){
+  r("#000",100,16,120,6);r("#7df06a",100,16,Math.min(120,dist/12.5),6);
+  for(let i=0;i<3;i++)r(i<3-raiva?"#ff4d6d":"#444",284+i*11,16,8,8);
+  if(dano){x.fillStyle="#fff";x.font="bold 10px monospace";x.textAlign="center";x.fillText(aviso,160,34)}
+ }
+}
+let antes=0,acum=0;
+function loop(agora){
+ acum+=Math.min(100,agora-antes);antes=agora;
+ while(acum>=16){
+  acum-=16;t++;
+  if(modo!=="correr")continue;
+  const vel=2+fase*.2+raiva*.35;if(dano)dano--;dist+=vel;
+  y+=v;v-=.25;if(y<=0){y=0;v=0}
+  if(dist<1300&&t%20===0&&(!obs.length||obs.at(-1)<200-Math.random()*60))obs.push(330);
+  obs=obs.map(o=>o-vel).filter(o=>o>-20);
+  const bate=obs.findIndex(o=>o<80&&o+14>73&&y<12);
+  if(bate>=0){
+   obs.splice(bate,1);raiva++;dano=60;aviso="A GOSMA CRESCEU!";
+   if(raiva>=3){raiva=dist=y=v=0;obs=[];dano=90;aviso="ELA TE PEGOU!"}
+  }
+  if(dist>=1500)laboratorio();
+ }
+ desenhar();requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
