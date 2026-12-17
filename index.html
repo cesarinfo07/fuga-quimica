@@ -72,7 +72,7 @@ botao("Entrar",async()=>{
  let j;try{j=await api({acao:"perguntas",senha:senhaAluno})}catch(e){j={ok:false,erro:"Sem conexão com o servidor. Chame o professor."}}
  if(!j.ok){$("#erro").textContent=j.erro||"Erro.";return}
  Q=j.questoes;
- tela("<p>Um experimento deu errado e a Gosma Ácida ganhou vida! Fuja e recupere os 5 fragmentos da fórmula que a neutraliza.</p><p>Cada batida deixa a gosma maior e mais rápida. Na terceira, ela alcança você e a fase recomeça.</p><p>Pule com ESPAÇO, seta para cima ou clique na tela do jogo. No laboratório, cada pergunta tem 10 segundos e uma só tentativa. Não feche nem atualize a página.</p>");
+ tela("<p>Um experimento deu errado e a Gosma Ácida ganhou vida! Fuja e recupere os 5 fragmentos da fórmula que a neutraliza.</p><p>Cada batida deixa a gosma maior e mais rápida. Na terceira, ela alcança você e a fase recomeça.</p><p>Pule com ESPAÇO, seta para cima ou clique na tela do jogo. No laboratório, cada pergunta tem 1 minuto e uma só tentativa. Não feche nem atualize a página.</p>");
  botao("Começar a fuga",correr);
 });
 
@@ -97,8 +97,8 @@ function laboratorio(){
 
 function pergunta(){
  modo="lab";
- const f=Q[fase],fim=Date.now()+10000;
- tela(`<h2 id="tempo">10 s</h2><p>${f.q}</p>`);
+ const f=Q[fase],fim=Date.now()+60000;
+ tela(`<h2 id="tempo">60 s</h2><p>${f.q}</p>`);
  const responder=op=>{
   clearInterval(relogio);
   resp.push(op);
